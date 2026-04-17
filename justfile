@@ -70,13 +70,20 @@ dev:
 package:
 	npx vsce package
 
-# Install extension from local .vsix
+# Install extension into VS Code (clears stale registry entry first)
 install-local:
-	open -a "Visual Studio Code" --args --install-extension review-notes-*.vsix
+	rm -rf ~/.vscode/extensions/aikaisi.review-notes-*
+	node -e "var fs=require('fs'),p=process.env.HOME+'/.vscode/extensions/extensions.json',d=JSON.parse(fs.readFileSync(p,'utf8')).filter(function(e){return !e.identifier||e.identifier.id!=='aikaisi.review-notes'});fs.writeFileSync(p,JSON.stringify(d,null,2))" 2>/dev/null || true
+	"/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code" --install-extension review-notes-*.vsix
+
+# Install extension into Antigravity
+install-local-antigravity:
+	rm -rf ~/.antigravity/extensions/aikaisi.review-notes-*
+	"/Applications/Antigravity.app/Contents/Resources/app/bin/antigravity" --install-extension review-notes-*.vsix
 
 # Uninstall extension from VS Code
 uninstall:
-	code --uninstall-extension aikaisi.review-notes
+	"/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code" --uninstall-extension aikaisi.review-notes
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # AUTHENTICATION

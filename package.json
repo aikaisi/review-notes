@@ -1,8 +1,8 @@
 {
   "name": "review-notes",
   "displayName": "Review Notes",
-  "description": "Add local code review notes to your files without modifying source code. Features: priority levels, categories, tree view, export to Markdown/HTML.",
-  "version": "0.2.0",
+  "description": "Add local code review notes to your files without modifying source code. Features: priority levels, categories, resolve/reopen, tree view with grouping & filters, export to Markdown/HTML.",
+  "version": "0.3.0",
   "publisher": "aikaisi",
   "author": "Abbas Al-Kaisi",
   "license": "MIT",
@@ -40,6 +40,75 @@
   ],
   "main": "./out/extension.js",
   "contributes": {
+    "configuration": {
+      "title": "Review Notes",
+      "properties": {
+        "reviewNotes.defaultAuthor": {
+          "type": "string",
+          "default": "",
+          "description": "Default author name for new notes. Leave empty to use the OS username."
+        },
+        "reviewNotes.defaultPriority": {
+          "type": "string",
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ],
+          "default": "medium",
+          "description": "Default priority for new notes."
+        },
+        "reviewNotes.defaultCategory": {
+          "type": "string",
+          "enum": [
+            "todo",
+            "bug",
+            "question",
+            "idea",
+            "note"
+          ],
+          "default": "note",
+          "description": "Default category for new notes."
+        },
+        "reviewNotes.confirmDelete": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a confirmation dialog before deleting a note."
+        },
+        "reviewNotes.showStatusBar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the note count in the status bar."
+        },
+        "reviewNotes.treeGroupBy": {
+          "type": "string",
+          "enum": [
+            "file",
+            "category",
+            "priority",
+            "status"
+          ],
+          "enumDescriptions": [
+            "Group notes by file path",
+            "Group notes by category (TODO, BUG, etc.)",
+            "Group notes by priority (High, Medium, Low)",
+            "Group notes by status (Open, Resolved)"
+          ],
+          "default": "file",
+          "description": "Default grouping mode for the notes tree view."
+        },
+        "reviewNotes.showResolvedNotes": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show resolved notes in the editor and tree view."
+        },
+        "reviewNotes.lineTracking": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically adjust note positions when lines are added or removed."
+        }
+      }
+    },
     "commands": [
       {
         "command": "reviewNotes.addNote",
@@ -80,6 +149,26 @@
         "icon": "$(settings-gear)"
       },
       {
+        "command": "reviewNotes.resolveNote",
+        "title": "Resolve",
+        "icon": "$(check)"
+      },
+      {
+        "command": "reviewNotes.unresolveNote",
+        "title": "Reopen",
+        "icon": "$(circle-outline)"
+      },
+      {
+        "command": "reviewNotes.resolveNoteFromTree",
+        "title": "Resolve Note",
+        "icon": "$(check)"
+      },
+      {
+        "command": "reviewNotes.unresolveNoteFromTree",
+        "title": "Reopen Note",
+        "icon": "$(circle-outline)"
+      },
+      {
         "command": "reviewNotes.setPriorityHigh",
         "title": "Set Priority: 🔴 High"
       },
@@ -115,6 +204,37 @@
         "command": "reviewNotes.refreshTree",
         "title": "Refresh Notes",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "reviewNotes.switchGroupBy",
+        "title": "Group By…",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "reviewNotes.groupByFile",
+        "title": "Group by File"
+      },
+      {
+        "command": "reviewNotes.groupByCategory",
+        "title": "Group by Category"
+      },
+      {
+        "command": "reviewNotes.groupByPriority",
+        "title": "Group by Priority"
+      },
+      {
+        "command": "reviewNotes.groupByStatus",
+        "title": "Group by Status"
+      },
+      {
+        "command": "reviewNotes.filterNotes",
+        "title": "Filter Notes…",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "reviewNotes.clearFilter",
+        "title": "Clear Filters",
+        "icon": "$(clear-all)"
       },
       {
         "command": "reviewNotes.exportMarkdown",
@@ -179,26 +299,51 @@
       ],
       "view/title": [
         {
-          "command": "reviewNotes.refreshTree",
+          "command": "reviewNotes.switchGroupBy",
+          "when": "view == reviewNotesExplorer",
+          "group": "navigation@0"
+        },
+        {
+          "command": "reviewNotes.filterNotes",
           "when": "view == reviewNotesExplorer",
           "group": "navigation@1"
         },
         {
-          "command": "reviewNotes.exportMarkdown",
+          "command": "reviewNotes.refreshTree",
           "when": "view == reviewNotesExplorer",
           "group": "navigation@2"
         },
         {
-          "command": "reviewNotes.exportHtml",
+          "command": "reviewNotes.clearFilter",
           "when": "view == reviewNotesExplorer",
           "group": "navigation@3"
+        },
+        {
+          "command": "reviewNotes.exportMarkdown",
+          "when": "view == reviewNotesExplorer",
+          "group": "export@1"
+        },
+        {
+          "command": "reviewNotes.exportHtml",
+          "when": "view == reviewNotesExplorer",
+          "group": "export@2"
         }
       ],
       "view/item/context": [
         {
-          "command": "reviewNotes.deleteNoteFromTree",
+          "command": "reviewNotes.resolveNoteFromTree",
           "when": "view == reviewNotesExplorer && viewItem == note",
-          "group": "inline"
+          "group": "inline@1"
+        },
+        {
+          "command": "reviewNotes.unresolveNoteFromTree",
+          "when": "view == reviewNotesExplorer && viewItem == noteResolved",
+          "group": "inline@1"
+        },
+        {
+          "command": "reviewNotes.deleteNoteFromTree",
+          "when": "view == reviewNotesExplorer && viewItem =~ /^note/",
+          "group": "inline@2"
         }
       ],
       "comments/commentThread/title": [
@@ -258,30 +403,40 @@
           "command": "reviewNotes.setCategoryNote",
           "group": "2_category@5",
           "when": "commentController == reviewNotes && !commentThreadIsEmpty"
+        },
+        {
+          "command": "reviewNotes.resolveNote",
+          "group": "3_status@1",
+          "when": "commentController == reviewNotes && !commentThreadIsEmpty"
+        },
+        {
+          "command": "reviewNotes.unresolveNote",
+          "group": "3_status@2",
+          "when": "commentController == reviewNotes && !commentThreadIsEmpty"
         }
       ],
       "comments/comment/title": [
         {
           "command": "reviewNotes.editProperties",
           "group": "inline@1",
-          "when": "commentController == reviewNotes && comment == reviewNote"
+          "when": "commentController == reviewNotes && comment =~ /^reviewNote/"
         },
         {
           "command": "reviewNotes.editNote",
           "group": "inline@2",
-          "when": "commentController == reviewNotes && comment == reviewNote"
+          "when": "commentController == reviewNotes && comment =~ /^reviewNote/"
         }
       ],
       "comments/comment/context": [
         {
           "command": "reviewNotes.saveNote",
           "group": "inline@1",
-          "when": "commentController == reviewNotes && comment == reviewNote"
+          "when": "commentController == reviewNotes && comment =~ /^reviewNote/"
         },
         {
           "command": "reviewNotes.cancelNote",
           "group": "inline@2",
-          "when": "commentController == reviewNotes && comment == reviewNote"
+          "when": "commentController == reviewNotes && comment =~ /^reviewNote/"
         }
       ]
     },
@@ -317,6 +472,7 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "pretest": "npm run compile",
+    "test": "node ./out/test/runTest.js",
     "lint": "eslint src",
     "package": "vsce package",
     "publish:vscode": "vsce publish",
@@ -325,13 +481,16 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.2",
+    "@types/mocha": "^10.0.10",
     "@types/node": "^20.x",
     "@types/vscode": "^1.85.0",
     "@typescript-eslint/eslint-plugin": "^6.x",
     "@typescript-eslint/parser": "^6.x",
+    "@vscode/test-electron": "^2.5.2",
     "@vscode/vsce": "^3.0.0",
     "eslint": "^8.57.1",
     "globals": "^16.5.0",
+    "mocha": "^10.8.2",
     "ovsx": "^0.10.0",
     "typescript": "^5.3.0"
   }

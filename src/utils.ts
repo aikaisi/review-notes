@@ -1,28 +1,17 @@
 import * as path from 'path';
 import * as os from 'os';
 
-/**
- * Priority levels for notes
- */
 export type Priority = 'high' | 'medium' | 'low';
-
-/**
- * Category types for notes
- */
 export type Category = 'todo' | 'bug' | 'question' | 'idea' | 'note';
+export type NoteStatus = 'open' | 'resolved';
+export type GroupMode = 'file' | 'category' | 'priority' | 'status';
 
-/**
- * Priority display configuration
- */
-export const PRIORITY_CONFIG: Record<Priority, { icon: string; label: string; color: string }> = {
-    high: { icon: '🔴', label: 'High', color: '#f44336' },
-    medium: { icon: '🟡', label: 'Medium', color: '#ff9800' },
-    low: { icon: '🟢', label: 'Low', color: '#4caf50' },
+export const PRIORITY_CONFIG: Record<Priority, { icon: string; label: string; color: string; order: number }> = {
+    high: { icon: '🔴', label: 'High', color: '#f44336', order: 0 },
+    medium: { icon: '🟡', label: 'Medium', color: '#ff9800', order: 1 },
+    low: { icon: '🟢', label: 'Low', color: '#4caf50', order: 2 },
 };
 
-/**
- * Category display configuration
- */
 export const CATEGORY_CONFIG: Record<Category, { icon: string; label: string }> = {
     todo: { icon: '📋', label: 'TODO' },
     bug: { icon: '🐛', label: 'BUG' },
@@ -31,9 +20,11 @@ export const CATEGORY_CONFIG: Record<Category, { icon: string; label: string }> 
     note: { icon: '📝', label: 'NOTE' },
 };
 
-/**
- * Note interface
- */
+export const STATUS_CONFIG: Record<NoteStatus, { icon: string; label: string }> = {
+    open: { icon: '○', label: 'Open' },
+    resolved: { icon: '✓', label: 'Resolved' },
+};
+
 export interface Note {
     id: string;
     line: number;
@@ -42,14 +33,20 @@ export interface Note {
     author: string;
     priority: Priority;
     category: Category;
+    status: NoteStatus;
 }
 
-/**
- * Create a default note with required fields
- */
+export interface FilterState {
+    categories?: Category[];
+    priorities?: Priority[];
+    statuses?: NoteStatus[];
+    textSearch?: string;
+}
+
 export function createNote(
     line: number,
     text: string,
+    author: string,
     priority: Priority = 'medium',
     category: Category = 'note'
 ): Note {
@@ -58,15 +55,13 @@ export function createNote(
         line,
         text,
         timestamp: Date.now(),
-        author: getCurrentUser(),
+        author: author || getCurrentUser(),
         priority,
         category,
+        status: 'open',
     };
 }
 
-/**
- * Migrate old notes to new format (backward compatibility)
- */
 export function migrateNote(note: Partial<Note> & { id: string; line: number; text: string }): Note {
     return {
         id: note.id,
@@ -76,7 +71,27 @@ export function migrateNote(note: Partial<Note> & { id: string; line: number; te
         author: note.author ?? 'Unknown',
         priority: note.priority ?? 'medium',
         category: note.category ?? 'note',
+        status: note.status ?? 'open',
     };
+}
+
+export function matchesFilter(note: Note, filter: FilterState): boolean {
+    if (filter.categories && filter.categories.length > 0 && !filter.categories.includes(note.category)) {
+        return false;
+    }
+    if (filter.priorities && filter.priorities.length > 0 && !filter.priorities.includes(note.priority)) {
+        return false;
+    }
+    if (filter.statuses && filter.statuses.length > 0 && !filter.statuses.includes(note.status)) {
+        return false;
+    }
+    if (filter.textSearch) {
+        const search = filter.textSearch.toLowerCase();
+        if (!note.text.toLowerCase().includes(search) && !note.author.toLowerCase().includes(search)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 /**
@@ -125,7 +140,7 @@ export function debounce<T extends (...args: any[]) => any>(
  * Generate a unique ID for notes
  */
 export function generateId(): string {
-    return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    return `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
 }
 
 /**
@@ -135,9 +150,6 @@ export function getCurrentUser(): string {
     return os.userInfo().username || 'Unknown';
 }
 
-/**
- * Format a note for markdown display (compact single-line metadata)
- */
 export function formatNoteAsMarkdown(note: Note): string {
     return note.text;
 }
